@@ -25,6 +25,7 @@ function makePrisma() {
       deleteMany: jest.fn(async () => ({ count: 1 })),
     },
     fixedExpense: { updateMany: jest.fn(async () => ({ count: 1 })) },
+    receivable: { updateMany: jest.fn(async () => ({ count: 0 })) },
     $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
   };
 }
@@ -192,6 +193,14 @@ describe('IncomesService: posse de tag e escopo por userId', () => {
     await svc.remove('A', 'i1');
     expect(prisma.income.deleteMany).toHaveBeenCalledWith({
       where: { id: 'i1', userId: 'A' },
+    });
+  });
+
+  it('remove de receita lancada por valor a receber volta o valor a pendente', async () => {
+    await svc.remove('A', 'i1');
+    expect(prisma.receivable.updateMany).toHaveBeenCalledWith({
+      where: { incomeId: 'i1', userId: 'A' },
+      data: { isReceived: false, receivedAt: null, incomeId: null },
     });
   });
 });

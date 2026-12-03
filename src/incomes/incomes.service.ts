@@ -82,7 +82,14 @@ export class IncomesService {
       ]);
       return income;
     }
-    await this.prisma.income.deleteMany({ where: { id: income.id, userId } });
+    // Receita lancada por um valor a receber: o valor volta a pendente (o FK so limparia o incomeId).
+    await this.prisma.$transaction([
+      this.prisma.receivable.updateMany({
+        where: { incomeId: income.id, userId },
+        data: { isReceived: false, receivedAt: null, incomeId: null },
+      }),
+      this.prisma.income.deleteMany({ where: { id: income.id, userId } }),
+    ]);
     return income;
   }
 }
