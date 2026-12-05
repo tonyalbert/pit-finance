@@ -2,7 +2,18 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+# A rede do servidor de build cai as vezes (ECONNRESET no npm/Prisma): mais tentativas por download,
+# cache entre builds (baixa menos) e ate 3 rodadas do npm ci antes de desistir.
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=cache,target=/root/.cache \
+    npm config set fetch-retries 5 && \
+    npm config set fetch-retry-mintimeout 20000 && \
+    npm config set fetch-retry-maxtimeout 120000 && \
+    for i in 1 2 3; do \
+      npm ci && break; \
+      [ "$i" = 3 ] && exit 1; \
+      echo "npm ci falhou (tentativa $i), tentando de novo em 15s..."; sleep 15; \
+    done
 
 COPY . .
 RUN npx prisma generate
