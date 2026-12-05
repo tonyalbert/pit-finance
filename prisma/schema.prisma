@@ -43,6 +43,9 @@ model User {
   savingsLoans        SavingsLoan[]
   debtors             Debtor[]
   receivables         Receivable[]
+  cardStatements      CardStatement[]
+  cardTransactions    CardTransaction[]
+  merchantRules       MerchantRule[]
   tickets             Ticket[]
   ticketMessages      TicketMessage[]
 }
@@ -73,6 +76,8 @@ model Tag {
   expenses      Expense[]
   fixedExpenses FixedExpense[]
   fixedIncomes  FixedIncome[]
+  cardTransactions CardTransaction[]
+  merchantRules    MerchantRule[]
 
   @@unique([userId, name, type])
   @@index([userId, type])
@@ -138,6 +143,7 @@ model Expense {
   fixedExpense   FixedExpense? @relation(fields: [fixedExpenseId], references: [id], onDelete: SetNull)
   fixedExpenseId String?
   fixedExpenseCompetence String?
+  cardStatement          CardStatement?
 
   @@index([userId, date])
   @@index([userId, installmentGroupId])
@@ -250,6 +256,71 @@ model Receivable {
   @@index([userId, dueDate])
   @@index([userId, installmentGroupId])
   @@index([debtorId])
+}
+
+enum CardTransactionKind {
+  PURCHASE
+  FEE
+  REFUND
+  ADJUSTMENT
+}
+
+// Fatura de cartao importada do PDF. Continua sendo UMA despesa (expenseId) na tabela;
+// os lancamentos (CardTransaction) detalham essa despesa por categoria (tag).
+model CardStatement {
+  id             String   @id @default(uuid())
+  userId         String
+  issuer         String
+  dueDate        DateTime
+  total          Decimal  @db.Decimal(12, 2)
+  expenseId      String   @unique
+  // true = a despesa foi criada pela importacao (sai junto ao desfazer a importacao).
+  createdExpense Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expense      Expense           @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  transactions CardTransaction[]
+
+  @@unique([userId, issuer, dueDate])
+  @@index([userId])
+}
+
+model CardTransaction {
+  id                String              @id @default(uuid())
+  statementId       String
+  userId            String
+  date              DateTime
+  description       String
+  merchantKey       String
+  // Positivo = gasto; negativo = estorno.
+  amount            Decimal             @db.Decimal(12, 2)
+  kind              CardTransactionKind
+  installmentNumber Int?
+  installmentTotal  Int?
+  tagId             String?
+
+  statement CardStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag       Tag?          @relation(fields: [tagId], references: [id], onDelete: SetNull)
+
+  @@index([statementId])
+  @@index([userId, merchantKey])
+}
+
+// Categoria aprendida: quando o usuario muda a tag de um estabelecimento, as proximas faturas ja vem certas.
+model MerchantRule {
+  id          String   @id @default(uuid())
+  userId      String
+  merchantKey String
+  tagId       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, merchantKey])
 }
 
 enum SavingsMovementType {

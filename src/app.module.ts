@@ -10,6 +10,7 @@ import { AiModule } from './ai/ai.module';
 import { FixedExpensesModule } from './fixed-expenses/fixed-expenses.module';
 import { FixedIncomesModule } from './fixed-incomes/fixed-incomes.module';
 import { SavingsGoalsModule } from './savings-goals/savings-goals.module';
+import { CardStatementsModule } from './card-statements/card-statements.module';
 import { ReceivablesModule } from './receivables/receivables.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { BillingModule } from './billing/billing.module';
@@ -30,6 +31,7 @@ import { HealthController } from './health/health.controller';
     FixedIncomesModule,
     SavingsGoalsModule,
     ReceivablesModule,
+    CardStatementsModule,
     TicketsModule,
     BillingModule,
     AdminModule,
